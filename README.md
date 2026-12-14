@@ -21,6 +21,18 @@ cd /path/to/codex-session-handoff
 ./install.sh --uninstall      # 卸载
 ```
 
+Windows（PowerShell；需要 Python 3.8+）：
+
+```powershell
+cd path\to\codex-session-handoff
+.\install.ps1                              # 装到 %USERPROFILE%\.codex\skills\session-handoff
+.\install.ps1 -Scope agents               # 也可装到 %USERPROFILE%\.agents\skills
+.\install.ps1 -NoTests                    # 不复制测试，包更小
+.\install.ps1 -Force                      # 覆盖已安装
+.\install.ps1 -Uninstall                  # 卸载
+# 若执行策略拦截：powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Force
+```
+
 安装器把技能做成**自包含包**（`SKILL.md` + `lib/session_handoff` + `scripts/` + `tests/`），不依赖本仓库路径；安装后会在安装目录内自动跑一遍测试 + 质量评测自检。
 
 **生效方式**：打开**新的** Codex 会话或重启应用，让技能索引重新加载，然后输入 `$session-handoff`。
@@ -48,7 +60,7 @@ src/session_handoff/             # 确定性核心（仅标准库，可测）
 tests/                           # unittest：单元 + 编排流程 + 质量 + App Server + 集成
 scripts/                         # 薄包装 CLI
   collect_handoff.py  handoff.py  eval_quality.py  run_all.sh
-install.sh                       # 通用安装器（复制为自包含个人技能）
+install.sh / install.ps1         # 通用安装器：macOS/Linux（bash）/ Windows（PowerShell）
 Makefile                         # make test / quality / demo / check
 codex-session-handoff-product-plan.md  # 原始产品方案（背景）
 ```
