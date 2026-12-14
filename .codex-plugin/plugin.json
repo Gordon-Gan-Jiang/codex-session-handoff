@@ -1,0 +1,35 @@
+{
+  "name": "session-handoff",
+  "version": "0.3.1",
+  "description": "Compress the current Codex thread into a confirmed handoff summary, then start a brand-new writable thread in the same project so work continues without the old context growing.",
+  "author": {
+    "name": "Gordon-Gan-Jiang"
+  },
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "session",
+    "handoff",
+    "summarize",
+    "context",
+    "compaction"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "会话交接",
+    "shortDescription": "压缩当前会话，确认后开新会话继续",
+    "longDescription": "把当前 Codex 会话整体压缩成一份结构化交接摘要，先给你确认或修改；确认后在同一个项目、同一个工作目录里开一条全新的可写会话，用摘要作为首条消息接着干。用于在上下文被反复压缩或即将耗尽前手动建立存盘点。",
+    "developerName": "Gordon-Gan-Jiang",
+    "category": "Productivity",
+    "capabilities": [
+      "Summarize current thread",
+      "Human confirmation gate",
+      "Start new thread",
+      "Quality-tested extraction"
+    ],
+    "defaultPrompt": [
+      "$session-handoff 把当前会话压缩成交接摘要，等我确认",
+      "总结当前对话，确认后开一条新会话继续当前任务"
+    ]
+  }
+}
