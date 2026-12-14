@@ -1,5 +1,9 @@
 # Install the session-handoff skill on Windows as a self-contained personal
 # skill so it is available in EVERY project for this user. No repo dependency.
+#
+# From a local checkout:   .\install.ps1 [-Force]
+# One-liner (Windows PowerShell 5.1+):
+#   irm https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.ps1 | iex
 [CmdletBinding()]
 param(
     [ValidateSet("codex", "agents")]
@@ -13,14 +17,25 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# `irm ... | iex` runs in the user's shell: never call `exit` there, or the
+# console window would close. Only file invocations return real exit codes.
+$RunningFromFile = [bool]$PSCommandPath
+
 try { [Console]::OutputEncoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false } catch { }
 
+$RepoSlug = if ($env:SESSION_HANDOFF_REPO) { $env:SESSION_HANDOFF_REPO } else { "Gordon-Gan-Jiang/codex-session-handoff" }
+$Ref = if ($env:SESSION_HANDOFF_REF) { $env:SESSION_HANDOFF_REF } else { "main" }
+
 $Repo = $PSScriptRoot
-if (-not $Repo) { $Repo = Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $Repo -and $MyInvocation.MyCommand.Path) {
+    $Repo = Split-Path -Parent $MyInvocation.MyCommand.Path
+}
 
 function Show-Usage {
     @'
 Usage: .\install.ps1 [options]
+       irm https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.ps1 | iex
+       & ([scriptblock]::Create((irm .../install.ps1))) -Force
 
   -Scope codex|agents   where to install (default: codex -> %USERPROFILE%\.codex\skills)
   -NoTests              skip copying tests/ (smaller bundle)
@@ -31,6 +46,8 @@ Usage: .\install.ps1 [options]
 Env:
   CODEX_HOME            codex home (default: %USERPROFILE%\.codex)
   PYTHON                path to python.exe (optional)
+  SESSION_HANDOFF_REPO  GitHub owner/repo (default: Gordon-Gan-Jiang/codex-session-handoff)
+  SESSION_HANDOFF_REF   branch, tag or commit (default: main)
 
 If PowerShell blocks scripts, run:
   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -46,7 +63,8 @@ function Fail {
         [int]$Code = 1
     )
     [Console]::Error.WriteLine($Message)
-    exit $Code
+    if ($RunningFromFile) { exit $Code }
+    throw $Message
 }
 
 function Find-Python {
@@ -74,7 +92,8 @@ function Find-Python {
 
 if ($Help) {
     Show-Usage
-    exit 0
+    if ($RunningFromFile) { exit 0 }
+    return
 }
 
 $UserHome = $HOME
@@ -101,12 +120,52 @@ if ($Uninstall) {
     } else {
         Write-Host "not installed: $Dest"
     }
-    exit 0
+    if ($RunningFromFile) { exit 0 }
+    return
 }
 
-$SkillFile = Join-Path $Repo "skills\session-handoff\SKILL.md"
+# Local checkout when the script sits next to the repo; otherwise bootstrap
+# from a GitHub archive zip (branch, tag or commit). Running a one-liner through
+# `irm ... | iex` leaves $PSScriptRoot empty, so it always takes this path.
+$BootstrapDir = $null
+$SkillFile = $null
+if ($Repo) {
+    $candidate = Join-Path $Repo "skills\session-handoff\SKILL.md"
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $SkillFile = $candidate }
+}
+if (-not $SkillFile) {
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+    $BootstrapDir = Join-Path ([System.IO.Path]::GetTempPath()) ("session-handoff-" + [guid]::NewGuid().ToString("N"))
+    [System.IO.Directory]::CreateDirectory($BootstrapDir) | Out-Null
+    $zipUrl = "https://github.com/$RepoSlug/archive/$Ref.zip"
+    $zipPath = Join-Path $BootstrapDir "repo.zip"
+    Write-Host "downloading: $zipUrl"
+    $oldProgress = $ProgressPreference
+    try {
+        $ProgressPreference = "SilentlyContinue"
+        Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
+    } catch {
+        $ProgressPreference = $oldProgress
+        Remove-Item -LiteralPath $BootstrapDir -Recurse -Force -ErrorAction SilentlyContinue
+        Fail ("error: failed to download {0} ({1})" -f $zipUrl, $_.Exception.Message) 1
+    }
+    $ProgressPreference = $oldProgress
+    try {
+        Expand-Archive -LiteralPath $zipPath -DestinationPath $BootstrapDir -Force
+    } catch {
+        Remove-Item -LiteralPath $BootstrapDir -Recurse -Force -ErrorAction SilentlyContinue
+        Fail ("error: failed to extract {0} ({1})" -f $zipPath, $_.Exception.Message) 1
+    }
+    $extracted = Get-ChildItem -LiteralPath $BootstrapDir -Directory | Select-Object -First 1
+    if (-not $extracted) {
+        Remove-Item -LiteralPath $BootstrapDir -Recurse -Force -ErrorAction SilentlyContinue
+        Fail "error: unexpected archive layout from $zipUrl" 1
+    }
+    $Repo = $extracted.FullName
+    $SkillFile = Join-Path $Repo "skills\session-handoff\SKILL.md"
+}
 if (-not (Test-Path -LiteralPath $SkillFile -PathType Leaf)) {
-    Fail "error: run from the repo (skills\session-handoff\SKILL.md not found)" 1
+    Fail "error: skills\session-handoff\SKILL.md not found (run from the repo or use the one-liner)" 1
 }
 
 # Resolve Python before touching an existing install, so a missing interpreter
@@ -147,6 +206,11 @@ if (-not $NoTests) {
     $TestsDst = Join-Path $Dest "tests"
     [System.IO.Directory]::CreateDirectory($TestsDst) | Out-Null
     Copy-Item -Path (Join-Path $Repo "tests\*.py") -Destination $TestsDst -Force
+}
+
+if ($BootstrapDir) {
+    Remove-Item -LiteralPath $BootstrapDir -Recurse -Force -ErrorAction SilentlyContinue
+    $BootstrapDir = $null
 }
 
 Write-Host "installed: $Dest"
@@ -232,8 +296,11 @@ try {
     }
 }
 
-if ($failed) { exit 1 }
+if ($failed) {
+    if ($RunningFromFile) { exit 1 }
+    return
+}
 
 Write-Host ""
 Write-Host "done. Open a NEW Codex session (or restart), then type: `$session-handoff"
-exit 0
+if ($RunningFromFile) { exit 0 }

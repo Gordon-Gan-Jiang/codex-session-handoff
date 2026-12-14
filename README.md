@@ -10,7 +10,43 @@
 - **不做**：不替代自动压缩、不自动归档/删除旧会话、不 `git commit`、不覆盖未提交改动、不在未确认时建会话。
 - **边界**：App Server 的 `thread/start` 没有 `projectId` 参数，所以能保证“同 cwd + 可写”，不能保证桌面端的“同项目”归属；项目归属由桌面端/执行器决定。
 
-## 安装（通用，一次装好全局可用）
+## 安装（跨平台一键安装）
+
+**macOS / Linux / WSL / Git Bash：**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.sh | sh
+```
+
+**Windows（PowerShell 5.1+）：**
+
+```powershell
+irm https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.ps1 | iex
+```
+
+一键安装会从 GitHub 下载源码包（不依赖本机 `git`），装到 `~/.codex/skills/session-handoff`（Windows 为 `%USERPROFILE%\.codex\skills\session-handoff`），并在安装目录内自动跑一遍测试 + 质量评测自检。**需要本机有 Python 3.8+**。
+
+带参数 / 升级 / 指定版本：
+
+```sh
+# 覆盖升级 + 不复制测试
+curl -fsSL https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.sh | sh -s -- --force --no-tests
+# 指定分支、标签或提交
+curl -fsSL https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.sh | SESSION_HANDOFF_REF=v0.3.1 sh
+# 卸载
+curl -fsSL https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+# 覆盖升级（ScriptBlock 形式才能传参）
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.ps1))) -Force
+
+# 指定分支、标签或提交
+$env:SESSION_HANDOFF_REF = "v0.3.1"
+irm https://raw.githubusercontent.com/Gordon-Gan-Jiang/codex-session-handoff/main/install.ps1 | iex
+```
+
+### 从本地仓库安装
 
 ```bash
 cd /path/to/codex-session-handoff
@@ -20,8 +56,6 @@ cd /path/to/codex-session-handoff
 ./install.sh --force          # 覆盖已安装
 ./install.sh --uninstall      # 卸载
 ```
-
-Windows（PowerShell；需要 Python 3.8+）：
 
 ```powershell
 cd path\to\codex-session-handoff
@@ -38,6 +72,7 @@ cd path\to\codex-session-handoff
 **生效方式**：打开**新的** Codex 会话或重启应用，让技能索引重新加载，然后输入 `$session-handoff`。
 
 - 个人技能是**全局**的：装一次，所有项目都能用，不需要每个项目单独安装。
+- 可环境变量覆盖：`CODEX_HOME`、`PYTHON`、`SESSION_HANDOFF_REPO`（fork 的 `owner/repo`）、`SESSION_HANDOFF_REF`（分支/标签/提交）。
 - 若想以插件/marketplace 方式分发，见文末「作为插件分发（可选）」。
 
 ## 目录结构
